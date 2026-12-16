@@ -44,6 +44,59 @@ textarea {
   touch-action: manipulation;
 }
 
+/* Smooth interactive motion site-wide */
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a.btn-glow,
+  .btn-glow,
+  .card-surface a,
+  a.rounded-full,
+  a[class*="border"] {
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s ease,
+      filter 0.22s ease,
+      background-color 0.22s ease,
+      border-color 0.22s ease,
+      color 0.22s ease,
+      opacity 0.22s ease;
+  }
+
+  button:not(:disabled):not(.menu-ticket):not(.menu-chef):hover,
+  [role="button"]:not([aria-disabled="true"]):hover,
+  a.btn-glow:hover,
+  .btn-glow:hover {
+    transform: translateY(-2px);
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  a.btn-glow:active,
+  .btn-glow:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .card-surface.group:hover,
+  a.card-surface:hover {
+    transform: translateY(-3px);
+    border-color: rgba(255, 200, 0, 0.35);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  [role="button"],
+  a.btn-glow,
+  .btn-glow,
+  .card-surface,
+  a {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 /* Festive mode: background kala hi rahega, sirf gold accents */
 html.festive body {
   background: rgb(var(--ink));
@@ -125,20 +178,32 @@ html.festive .btn-glow {
 
   .card-surface {
     @apply rounded-2xl border border-white/10 bg-charcoal/80 backdrop-blur-sm;
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease,
+      box-shadow 0.25s ease;
   }
 
   .btn-glow {
-    @apply inline-flex min-h-11 items-center justify-center rounded-full px-5 font-display font-semibold text-black shadow-neon transition;
+    @apply inline-flex min-h-11 items-center justify-center rounded-full px-5 font-display font-semibold text-black shadow-neon;
     background-image: linear-gradient(to right, #ffc800, #e0a800);
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.22s ease,
+      box-shadow 0.22s ease;
   }
 
   .btn-glow:hover {
-    filter: brightness(1.08);
-    box-shadow: 0 0 28px rgba(255, 200, 0, 0.55);
+    filter: brightness(1.1);
+    box-shadow: 0 0 32px rgba(255, 200, 0, 0.6);
+  }
+
+  .btn-glow:active {
+    filter: brightness(0.96);
   }
 
   .menu-toolbar {
-    @apply sticky z-30 flex flex-col gap-2 rounded-2xl border border-white/10 bg-ink/95 px-2 py-2 backdrop-blur sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:py-1.5;
+    @apply sticky z-30 flex w-full flex-col gap-2 rounded-2xl border border-white/10 bg-ink/95 px-2.5 py-2.5 backdrop-blur;
     top: calc(3.5rem + env(safe-area-inset-top, 0px));
   }
 
@@ -149,7 +214,7 @@ html.festive .btn-glow {
   }
 
   .menu-search {
-    @apply relative w-full min-w-0 shrink-0 sm:w-44 md:w-56 lg:w-72;
+    @apply relative w-full min-w-0;
   }
 
   .field-input {
@@ -181,6 +246,56 @@ html.festive .btn-glow {
     @apply pb-[calc(9rem+env(safe-area-inset-bottom,0px))] md:pb-10;
   }
 
+  /* Home: light CSS entrance (no framer-motion on first paint) */
+  .home-hero-in {
+    animation: home-hero-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .home-hero-in-d1 {
+    animation-delay: 0.08s;
+  }
+
+  .home-hero-in-d2 {
+    animation-delay: 0.16s;
+  }
+
+  .home-hero-in-d3 {
+    animation-delay: 0.24s;
+  }
+
+  .home-reveal {
+    animation: home-section-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes home-hero-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes home-section-in {
+    from {
+      opacity: 0;
+      transform: translateY(40px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-hero-in,
+    .home-reveal {
+      animation: none !important;
+    }
+  }
+
   .stack-actions {
     @apply flex w-full flex-col gap-2 sm:flex-row sm:items-stretch;
   }
@@ -198,6 +313,226 @@ html.festive .btn-glow {
 @media (max-width: 374px) {
   .heading-underline::after {
     width: 3rem;
+  }
+}
+
+/* —— Menu redesign: tickets, chef, dish cards —— */
+/* Full-width cards on mobile — only bottom space for floating chef */
+.menu-dish-grid {
+  width: 100%;
+  padding-right: 0;
+  padding-bottom: 7rem;
+}
+
+@media (min-width: 640px) {
+  .menu-dish-grid {
+    padding-bottom: 8.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .menu-dish-grid {
+    padding-bottom: 9.5rem;
+  }
+}
+
+.menu-filter-sticky {
+  top: calc(3.5rem + env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 640px) {
+  .menu-filter-sticky {
+    top: calc(4rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+.menu-ticket {
+  background: #ffc50a;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease;
+}
+
+.menu-ticket--coral {
+  background: #ff6a45;
+}
+
+.menu-ticket--active {
+  box-shadow: inset 0 0 0 3px #ffffff;
+}
+
+.menu-ticket-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.45) 48%,
+    transparent 62%
+  );
+  transform: translateX(-120%);
+  animation: menu-ticket-shine 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.menu-ticket-shine--delay {
+  animation-delay: 1.7s;
+}
+
+.menu-ticket-star {
+  animation: menu-ticket-spin 6s linear infinite;
+}
+
+.menu-dish-card {
+  animation: menu-dish-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.menu-dish-copy {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.menu-dish-image {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-chef {
+  animation: menu-chef-bob 2.4s ease-in-out infinite;
+}
+
+.menu-chef-eyes {
+  animation: menu-chef-blink 3.6s ease-in-out infinite;
+}
+
+.menu-chef-wave {
+  animation: menu-chef-wave 0.9s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 74px 82px;
+}
+
+.menu-chef-bubble {
+  animation: menu-chef-bubble-pop 2.8s ease-in-out infinite;
+}
+
+@keyframes menu-ticket-shine {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  75%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes menu-ticket-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes menu-dish-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes menu-chef-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes menu-chef-blink {
+  0%,
+  46%,
+  52%,
+  100% {
+    transform: scaleY(1);
+  }
+  49% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes menu-chef-wave {
+  0% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(22deg);
+  }
+  100% {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes menu-chef-bubble-pop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-ticket:hover {
+    transform: translateY(-4px) rotate(-0.6deg);
+  }
+
+  .menu-ticket:active {
+    transform: scale(0.98);
+  }
+
+  .menu-dish-card:hover {
+    transform: translateY(-6px);
+    border-color: #ffc50a;
+    box-shadow: 0 0 0 2px #ffc50a;
+  }
+
+  .menu-dish-card:hover .menu-dish-image {
+    transform: scale(1.06);
+  }
+
+  .menu-chef:hover {
+    transform: scale(1.1);
+    animation: menu-chef-bob 1.2s ease-in-out infinite;
+  }
+
+  .menu-chef:hover .menu-chef-wave {
+    animation-duration: 0.9s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-ticket-shine,
+  .menu-ticket-star,
+  .menu-dish-card,
+  .menu-chef,
+  .menu-chef-eyes,
+  .menu-chef-wave,
+  .menu-chef-bubble {
+    animation: none !important;
+  }
+
+  .menu-ticket:hover,
+  .menu-dish-card:hover,
+  .menu-chef:hover {
+    transform: none !important;
   }
 }
 

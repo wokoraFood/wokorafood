@@ -31,9 +31,14 @@ export const emptyVariation = {
   optionGroups: [] as OptionGroup[],
 };
 
+async function bustClientMenuCache() {
+  const { invalidateClientMenuCache } = await import("@/lib/client/menuCache");
+  invalidateClientMenuCache();
+}
+
 export async function fetchKitchenMenu() {
-  const res = await fetch("/api/menu?all=true", { cache: "no-store" });
-  const data = await res.json();
+  const { fetchCachedMenu } = await import("@/lib/client/menuCache");
+  const data = await fetchCachedMenu({ all: true, force: true });
   return {
     items: (data.items || []) as KitchenItem[],
     categories: (data.categories || []) as KitchenCategory[],
@@ -57,6 +62,7 @@ export async function patchKitchenItem(id: string, body: Record<string, unknown>
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Could not save");
+  await bustClientMenuCache();
   return data;
 }
 
@@ -64,6 +70,7 @@ export async function deleteKitchenItem(id: string) {
   const res = await fetch(`/api/menu/${id}`, { method: "DELETE" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Could not delete");
+  await bustClientMenuCache();
 }
 
 export async function patchKitchenCategory(id: string, body: { name?: string; iconUrl?: string | null }) {
@@ -74,6 +81,7 @@ export async function patchKitchenCategory(id: string, body: { name?: string; ic
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Could not save category");
+  await bustClientMenuCache();
   return data;
 }
 
@@ -81,4 +89,5 @@ export async function deleteKitchenCategory(id: string) {
   const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Could not delete category");
+  await bustClientMenuCache();
 }

@@ -11,6 +11,8 @@ export const MENU_CATEGORIES = [
   { name: "Fried Rice", slug: "fried-rice", sortOrder: 7, image: categoryImage("fried-rice") },
   { name: "Wraps", slug: "wraps", sortOrder: 8, image: categoryImage("wraps") },
   { name: "Chicken Lollipop", slug: "chicken-lollipop", sortOrder: 9, image: categoryImage("chicken-lollipop") },
+  { name: "Combo", slug: "combo", sortOrder: 10, image: "/images/categories/combo.webp" },
+  { name: "Special", slug: "special", sortOrder: 11, image: "/images/categories/special.jpg" },
 ] as const;
 
 export const ALLOWED_CATEGORY_SLUGS: string[] = MENU_CATEGORIES.map((row) => row.slug);

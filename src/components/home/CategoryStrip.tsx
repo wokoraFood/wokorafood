@@ -18,10 +18,10 @@ export function CategoryStrip() {
   );
 
   useEffect(() => {
-    fetch("/api/menu", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+    import("@/lib/client/menuCache")
+      .then(({ fetchCachedMenu }) => fetchCachedMenu())
       .then((data) => {
-        const rows = (data?.categories || []) as LiveCategory[];
+        const rows = (data.categories || []) as LiveCategory[];
         if (!rows.length) return;
         setCategories(
           rows.map((row) => {
@@ -70,6 +70,7 @@ export function CategoryStrip() {
                     src={image}
                     alt={category.name}
                     fill
+                    loading="lazy"
                     sizes="(max-width: 768px) 50vw, 33vw"
                     unoptimized
                     className="object-cover transition duration-700 group-hover:scale-110"

@@ -23,6 +23,7 @@ const config: Config = {
           yellow: "#FFC800",
           "yellow-light": "#FFD84D",
           "yellow-dark": "#E0A800",
+          gold: "#D4AF37",
           cream: "#F5F5F0",
           black: "#0B0B0B",
           card: "#141414",
@@ -32,6 +33,7 @@ const config: Config = {
         display: ["var(--font-poppins)", "sans-serif"],
         body: ["var(--font-inter)", "sans-serif"],
         wall: ["var(--font-bebas)", "sans-serif"],
+        menu: ["var(--font-nunito)", "var(--font-poppins)", "sans-serif"],
       },
       boxShadow: {
         neon: "0 0 20px rgba(255, 200, 0, 0.40)",

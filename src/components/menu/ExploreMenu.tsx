@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { Search } from "lucide-react";
 import { OrderItemRow } from "@/components/order/OrderItemRow";
-import { formatINR } from "@/lib/constants";
+import { CATEGORY_META, formatINR } from "@/lib/constants";
 import type { FoodCardItem } from "@/components/menu/CustomizeItemPanel";
 
 export type CatalogItem = FoodCardItem & {
@@ -15,7 +15,11 @@ export type CatalogItem = FoodCardItem & {
 export type CatalogCategory = { id: string; name: string; slug: string; iconUrl?: string | null };
 
 function categoryImage(category: CatalogCategory) {
-  return category.iconUrl || "";
+  return (
+    category.iconUrl ||
+    CATEGORY_META.find((meta) => meta.slug === category.slug)?.image ||
+    ""
+  );
 }
 
 export function ExploreMenu({

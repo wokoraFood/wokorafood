@@ -1,19 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+
+type LoadResult = { default: ComponentType };
+
+type LazyRevealProps = {
+  minHeight?: number;
+  className?: string;
+  children?: ReactNode;
+  /** Import only when the section scrolls into view */
+  load?: () => Promise<LoadResult>;
+};
 
 export function LazyReveal({
   children,
+  load,
   minHeight = 280,
   className = "",
-}: {
-  children: React.ReactNode;
-  minHeight?: number;
-  className?: string;
-}) {
+}: LazyRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [show, setShow] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [Comp, setComp] = useState<ComponentType | null>(null);
+  const [ready, setReady] = useState(false);
   const reduceMotion = useRef(false);
 
   useEffect(() => {
@@ -21,33 +35,78 @@ export function LazyReveal({
     if (!node) return;
     reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    let near = false;
+    let scrolled = window.scrollY > 12;
+    let done = false;
+
+    const activate = () => {
+      if (done || !near || !scrolled) return;
+      done = true;
+      setVisible(true);
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchmove", onScroll);
+      window.removeEventListener("wheel", onScroll);
+    };
+
+    const onScroll = () => {
+      if (window.scrollY <= 8 && !scrolled) return;
+      scrolled = true;
+      activate();
+    };
+
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setShow(true);
-          io.disconnect();
-        }
+        if (!entry.isIntersecting) return;
+        near = true;
+        activate();
       },
-      { root: null, rootMargin: "0px 0px -18% 0px", threshold: 0.12 }
+      { root: null, rootMargin: "80px 0px", threshold: 0.06 }
     );
+
     io.observe(node);
-    return () => io.disconnect();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("touchmove", onScroll, { passive: true });
+    window.addEventListener("wheel", onScroll, { passive: true });
+
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchmove", onScroll);
+      window.removeEventListener("wheel", onScroll);
+    };
   }, []);
 
+  useEffect(() => {
+    if (!visible) return;
+
+    if (!load) {
+      setReady(true);
+      return;
+    }
+
+    let cancelled = false;
+    load()
+      .then((mod) => {
+        if (cancelled) return;
+        setComp(() => mod.default);
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, load]);
+
   return (
-    <div ref={ref} className={className} style={show ? undefined : { minHeight }}>
-      {show ? (
-        reduceMotion.current ? (
-          children
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 48 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {children}
-          </motion.div>
-        )
+    <div ref={ref} className={className} style={ready ? undefined : { minHeight }}>
+      {ready ? (
+        <div className={reduceMotion.current ? undefined : "home-reveal"}>
+          {Comp ? <Comp /> : children}
+        </div>
       ) : (
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14" aria-hidden>
           <div className="h-3 w-28 animate-pulse rounded-full bg-brand-gold/20" />

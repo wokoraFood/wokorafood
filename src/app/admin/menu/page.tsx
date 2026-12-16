@@ -5,14 +5,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search } from "lucide-react";
-import { DietToggle, type DietPreference } from "@/components/menu/DietToggle";
+import { DietToggle, isPlateFilter, type DietPreference } from "@/components/menu/DietToggle";
+import { VegMarkSwitch } from "@/components/menu/VegMarkSwitch";
 import { CategoryPlateGrid } from "@/components/menu/CategoryPlateGrid";
 import { KitchenPopup } from "@/components/admin/KitchenPopup";
 import { CustomizationEditor } from "@/components/admin/CustomizationEditor";
-import { formatINR } from "@/lib/constants";
+import { CATEGORY_META, formatINR } from "@/lib/constants";
 import { userFacingError } from "@/lib/publicError";
-import { buildCategoryPlates, filterMenuItems, parseDiet } from "@/lib/menuView";
-import { defaultOptionGroupsFor, usesPortionPricing, type OptionGroup } from "@/lib/customizations";
+import { buildCategoryPlates, filterMenuItems, parseDiet, parsePlateMark } from "@/lib/menuView";
+import {
+  defaultOptionGroupsFor,
+  itemHasHalfFull,
+  usesPortionPricing,
+  type OptionGroup,
+} from "@/lib/customizations";
 import {
   deleteKitchenCategory,
   deleteKitchenItem,
@@ -49,12 +55,14 @@ function AdminMenuInner() {
   const [categories, setCategories] = useState<KitchenCategory[]>([]);
   const [query, setQuery] = useState("");
   const [diet, setDiet] = useState<DietPreference>(parseDiet(searchParams.get("diet")));
+  const [plateMark, setPlateMark] = useState(parsePlateMark(searchParams.get("mark")));
   const [form, setForm] = useState(emptyVariation);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState(emptyVariation);
   const [showAdd, setShowAdd] = useState(false);
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [showEditCategory, setShowEditCategory] = useState(false);
+  const [editTarget, setEditTarget] = useState<KitchenCategory | null>(null);
   const [optionsItem, setOptionsItem] = useState<KitchenItem | null>(null);
   const [optionsDraft, setOptionsDraft] = useState<OptionGroup[]>([]);
   const [categoryForm, setCategoryForm] = useState({ name: "", iconUrl: "" });
@@ -73,28 +81,40 @@ function AdminMenuInner() {
 
   useEffect(() => {
     setDiet(parseDiet(searchParams.get("diet")));
+    setPlateMark(parsePlateMark(searchParams.get("mark")));
   }, [searchParams]);
 
   const liveItems = useMemo(() => items.filter((item) => item.isAvailable), [items]);
-  const filteredLive = useMemo(() => filterMenuItems(liveItems, diet, query), [liveItems, diet, query]);
-  const plates = useMemo(() => buildCategoryPlates(categories, filteredLive), [categories, filteredLive]);
-
-  const dishes = useMemo(
-    () => filterMenuItems(
-      liveItems.filter((item) => item.category.slug === plate),
-      diet,
-      query
-    ),
-    [liveItems, plate, diet, query]
+  const filteredLive = useMemo(
+    () => filterMenuItems(liveItems, diet, query, plateMark),
+    [liveItems, diet, query, plateMark]
   );
+  const plates = useMemo(() => buildCategoryPlates(categories, filteredLive), [categories, filteredLive]);
+  const gridPlates = useMemo(
+    () => plates.filter((row) => row.category.slug !== "combo" && row.category.slug !== "special"),
+    [plates]
+  );
+
+  const dishes = useMemo(() => {
+    const inPlate = liveItems.filter((item) => item.category.slug === plate);
+    if (isPlateFilter(diet) && plate === diet) {
+      return filterMenuItems(inPlate, diet, query, plateMark);
+    }
+    if (isPlateFilter(diet)) return [];
+    return filterMenuItems(inPlate, diet, query);
+  }, [liveItems, plate, diet, query, plateMark]);
 
   const drafts = useMemo(
     () =>
       items.filter((item) => {
         if (item.isAvailable || item.category.slug !== plate) return false;
+        if (isPlateFilter(diet)) {
+          if (plate !== diet) return false;
+          return plateMark ? item.isVeg : !item.isVeg;
+        }
         return diet === "all" || (diet === "veg" ? item.isVeg : !item.isVeg);
       }),
-    [items, plate, diet]
+    [items, plate, diet, plateMark]
   );
 
   const category = categories.find((row) => row.slug === plate);
@@ -106,11 +126,48 @@ function AdminMenuInner() {
       ),
     [categories, items]
   );
+  const parentPlates = useMemo(
+    () => categories.filter((row) => row.slug === "combo" || row.slug === "special"),
+    [categories]
+  );
+
+  const openEditCategory = (row: KitchenCategory) => {
+    const fallback = CATEGORY_META.find((meta) => meta.slug === row.slug)?.image || "";
+    setEditTarget(row);
+    setCategoryForm({ name: row.name, iconUrl: row.iconUrl || fallback });
+    setShowEditCategory(true);
+  };
+
+  const closeEditCategory = () => {
+    setShowEditCategory(false);
+    setEditTarget(null);
+    setCategoryForm({ name: "", iconUrl: "" });
+  };
+
+  const dietQuery = (next: DietPreference, mark = plateMark) => {
+    const markPart = isPlateFilter(next) ? `&mark=${mark ? "veg" : "nonveg"}` : "";
+    return `diet=${next}${markPart}`;
+  };
 
   const changeDiet = (next: DietPreference) => {
     setDiet(next);
-    const nextUrl = plate ? `/admin/menu?plate=${plate}&diet=${next}` : `/admin/menu?diet=${next}`;
+    if (isPlateFilter(next)) {
+      router.replace(`/admin/menu?plate=${next}&${dietQuery(next)}`, { scroll: false });
+      return;
+    }
+    // Combo/Special → Veg/Non-veg/Both should open the full kitchen list again.
+    if (plate === "combo" || plate === "special") {
+      router.replace(`/admin/menu?${dietQuery(next)}`, { scroll: false });
+      return;
+    }
+    const nextUrl = plate ? `/admin/menu?plate=${plate}&${dietQuery(next)}` : `/admin/menu?${dietQuery(next)}`;
     router.replace(nextUrl, { scroll: false });
+  };
+
+  const changePlateMark = (next: boolean) => {
+    setPlateMark(next);
+    if (!isPlateFilter(diet)) return;
+    router.replace(`/admin/menu?plate=${diet}&${dietQuery(diet, next)}`, { scroll: false });
   };
 
   const saveMessage = (error: unknown, fallback: string) => {
@@ -134,6 +191,8 @@ function AdminMenuInner() {
     setCategoryForm({ name: "", iconUrl: "" });
     setShowNewCategory(false);
     setMessage("Category saved. Add dishes inside it, then Publish.");
+    const { invalidateClientMenuCache } = await import("@/lib/client/menuCache");
+    invalidateClientMenuCache();
     await load();
     if (data.category?.slug) {
       router.push(`/admin/menu?plate=${data.category.slug}&diet=${diet}&add=1`);
@@ -145,7 +204,17 @@ function AdminMenuInner() {
     if (!category) return;
     setSaving(true);
     const portionPlate = usesPortionPricing(category.slug);
-    const unit = Number(form.halfPrice || form.price);
+    const halfRaw = form.halfPrice !== "" ? Number(form.halfPrice) : NaN;
+    const fullRaw = form.fullPrice !== "" ? Number(form.fullPrice) : NaN;
+    const single = Number(form.price || form.fullPrice || form.halfPrice);
+    // Both Half + Full set and Full > Half → portion UI. Otherwise one price only.
+    const dual =
+      portionPlate &&
+      Number.isFinite(halfRaw) &&
+      halfRaw > 0 &&
+      Number.isFinite(fullRaw) &&
+      fullRaw > halfRaw;
+    const unit = dual ? halfRaw : Number.isFinite(fullRaw) && fullRaw > 0 ? fullRaw : single;
     const res = await fetch("/api/menu", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -154,7 +223,7 @@ function AdminMenuInner() {
         categoryId: category.id,
         price: unit,
         halfPrice: unit,
-        fullPrice: portionPlate && form.fullPrice !== "" ? Number(form.fullPrice) : null,
+        fullPrice: dual ? fullRaw : null,
         isAvailable: false,
       }),
     });
@@ -167,6 +236,8 @@ function AdminMenuInner() {
     setForm({ ...emptyVariation, isVeg: diet !== "nonveg" });
     setShowAdd(false);
     setMessage("Saved as draft. Publish to show it on the customer menu.");
+    const { invalidateClientMenuCache } = await import("@/lib/client/menuCache");
+    invalidateClientMenuCache();
     load();
   };
 
@@ -184,15 +255,19 @@ function AdminMenuInner() {
 
   const saveCategory = async (event: FormEvent) => {
     event.preventDefault();
-    if (!category) return;
+    if (!editTarget) return;
     setSaving(true);
     try {
-      await patchKitchenCategory(category.id, {
+      await patchKitchenCategory(editTarget.id, {
         name: categoryForm.name.trim(),
         iconUrl: categoryForm.iconUrl || null,
       });
-      setShowEditCategory(false);
-      setMessage("Category updated.");
+      closeEditCategory();
+      setMessage(
+        editTarget.slug === "combo" || editTarget.slug === "special"
+          ? `${editTarget.name} plate image updated.`
+          : "Category updated."
+      );
       await load();
     } catch (error) {
       saveMessage(error, "Could not save category");
@@ -201,11 +276,89 @@ function AdminMenuInner() {
     }
   };
 
+  const categoryEditPopup =
+    showEditCategory && editTarget ? (
+      <KitchenPopup
+        title={
+          editTarget.slug === "combo" || editTarget.slug === "special"
+            ? `Edit ${editTarget.name} plate`
+            : "Edit category"
+        }
+        onClose={closeEditCategory}
+      >
+        <form onSubmit={saveCategory} className="grid gap-4">
+          <label className="block text-sm text-brand-cream/70">
+            {editTarget.slug === "combo" || editTarget.slug === "special"
+              ? "Plate name"
+              : "Category name"}
+            <input
+              required
+              autoFocus
+              value={categoryForm.name}
+              onChange={(event) => setCategoryForm({ ...categoryForm, name: event.target.value })}
+              placeholder="Name"
+              className="field-input mt-2"
+            />
+          </label>
+          <div>
+            <p className="text-sm text-brand-cream/70">
+              {editTarget.slug === "combo" || editTarget.slug === "special"
+                ? "Parent plate image (shows on menu cards)"
+                : "Category image"}
+            </p>
+            <div className="relative mt-2 aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+              {categoryForm.iconUrl ? (
+                <Image
+                  src={categoryForm.iconUrl}
+                  alt={categoryForm.name || "Category"}
+                  fill
+                  unoptimized
+                  className="object-cover"
+                  sizes="(max-width: 640px) 100vw, 32rem"
+                />
+              ) : (
+                <div className="grid h-full place-items-center px-4 text-center text-sm text-brand-cream/45">
+                  No photo yet
+                </div>
+              )}
+            </div>
+            <label className="mt-3 inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border border-brand-gold/40 px-4 text-sm text-brand-gold sm:w-auto">
+              Change photo
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const url = await uploadKitchenPhoto(file);
+                    setCategoryForm((current) => ({ ...current, iconUrl: url }));
+                  } catch (error) {
+                    saveMessage(error, "Upload failed");
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <div className="stack-actions">
+            <button disabled={saving} className="btn-glow w-full px-5 py-2.5 sm:w-auto">
+              {saving ? "Saving..." : "Save plate"}
+            </button>
+            <button type="button" onClick={closeEditCategory} className="min-h-11 text-sm text-brand-cream/60">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </KitchenPopup>
+    ) : null;
+
   useEffect(() => {
-    setForm((current) => ({ ...current, isVeg: diet !== "nonveg" }));
+    const nextVeg = isPlateFilter(diet) ? plateMark : diet !== "nonveg";
+    setForm((current) => ({ ...current, isVeg: nextVeg }));
     setEditing(null);
     setShowAdd(searchParams.get("add") === "1");
-  }, [plate, diet, searchParams]);
+  }, [plate, diet, plateMark, searchParams]);
 
   const renderRow = (item: KitchenItem, isDraft: boolean) => (
     <article key={item.id} className="border-b border-white/10 py-3.5 last:border-b-0">
@@ -217,34 +370,35 @@ function AdminMenuInner() {
             className="field-input"
             placeholder="Item name"
           />
-          <label className="flex min-h-11 items-center gap-2 text-sm md:row-start-2">
-            <input
-              type="checkbox"
-              checked={draft.isVeg}
-              onChange={(event) => setDraft({ ...draft, isVeg: event.target.checked })}
-            />
-            Vegetarian
-          </label>
+          <div className="md:row-start-2">
+            <VegMarkSwitch checked={draft.isVeg} onChange={(isVeg) => setDraft({ ...draft, isVeg })} />
+          </div>
           {usesPortionPricing(item.category.slug) ? (
             <>
+              <input
+                required
+                value={draft.fullPrice || draft.price}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    fullPrice: event.target.value,
+                    price: event.target.value,
+                  })
+                }
+                className="field-input"
+                placeholder="Price / Full"
+                inputMode="decimal"
+              />
               <input
                 value={draft.halfPrice}
                 onChange={(event) =>
                   setDraft({
                     ...draft,
                     halfPrice: event.target.value,
-                    price: event.target.value,
                   })
                 }
                 className="field-input"
-                placeholder="Half price"
-                inputMode="decimal"
-              />
-              <input
-                value={draft.fullPrice}
-                onChange={(event) => setDraft({ ...draft, fullPrice: event.target.value })}
-                className="field-input"
-                placeholder="Full price"
+                placeholder="Half price (optional)"
                 inputMode="decimal"
               />
             </>
@@ -320,15 +474,29 @@ function AdminMenuInner() {
               type="button"
               onClick={async () => {
                 try {
-                  const half = Number(draft.halfPrice || draft.price);
                   const portionPlate = usesPortionPricing(item.category.slug);
-                  const full = portionPlate && draft.fullPrice !== "" ? Number(draft.fullPrice) : null;
+                  const halfRaw = draft.halfPrice !== "" ? Number(draft.halfPrice) : NaN;
+                  const fullRaw =
+                    draft.fullPrice !== ""
+                      ? Number(draft.fullPrice)
+                      : Number(draft.price);
+                  const dual =
+                    portionPlate &&
+                    Number.isFinite(halfRaw) &&
+                    halfRaw > 0 &&
+                    Number.isFinite(fullRaw) &&
+                    fullRaw > halfRaw;
+                  const unit = dual
+                    ? halfRaw
+                    : Number.isFinite(fullRaw) && fullRaw > 0
+                      ? fullRaw
+                      : Number(draft.price);
                   await patchKitchenItem(item.id, {
                     name: draft.name,
                     description: draft.description,
-                    price: half,
-                    halfPrice: half,
-                    fullPrice: full,
+                    price: unit,
+                    halfPrice: unit,
+                    fullPrice: dual ? fullRaw : null,
                     imageUrl: draft.imageUrl,
                     isVeg: draft.isVeg,
                     optionGroups: draft.optionGroups || [],
@@ -368,10 +536,14 @@ function AdminMenuInner() {
               <span className="min-w-0">
                 <span className="block font-display text-base font-semibold leading-tight line-clamp-2">{item.name}</span>
                 <span className="mt-1 block font-display text-sm text-brand-gold">
-                  {usesPortionPricing(item.category.slug) && (item.halfPrice || item.fullPrice)
-                    ? `Half ${formatINR(item.halfPrice || item.price)}${
-                        item.fullPrice ? ` · Full ${formatINR(item.fullPrice)}` : ""
-                      }`
+                  {itemHasHalfFull({
+                    price: item.price,
+                    halfPrice: item.halfPrice,
+                    fullPrice: item.fullPrice,
+                  })
+                    ? `Half ${formatINR(item.halfPrice || item.price)} · Full ${formatINR(
+                        item.fullPrice as number
+                      )}`
                     : formatINR(item.halfPrice || item.price)}
                 </span>
               </span>
@@ -400,12 +572,19 @@ function AdminMenuInner() {
               type="button"
               onClick={() => {
                 setEditing(item.id);
+                const dual = itemHasHalfFull({
+                  price: item.price,
+                  halfPrice: item.halfPrice,
+                  fullPrice: item.fullPrice,
+                });
                 setDraft({
                   name: item.name,
                   description: item.description,
-                  price: String(item.halfPrice || item.price),
-                  halfPrice: String(item.halfPrice || item.price),
-                  fullPrice: item.fullPrice != null ? String(item.fullPrice) : "",
+                  price: String(item.price),
+                  halfPrice: dual ? String(item.halfPrice) : "",
+                  fullPrice: dual
+                    ? String(item.fullPrice)
+                    : String(item.fullPrice || item.halfPrice || item.price),
                   imageUrl: item.imageUrl,
                   isVeg: item.isVeg,
                   optionGroups: itemOptionGroups(item),
@@ -541,12 +720,13 @@ function AdminMenuInner() {
               type="button"
               onClick={() => {
                 if (!category) return;
-                setCategoryForm({ name: category.name, iconUrl: category.iconUrl || "" });
-                setShowEditCategory(true);
+                openEditCategory(category);
               }}
               className="min-h-11 rounded-full border border-brand-gold/40 px-3 py-2 text-sm text-brand-gold"
             >
-              Edit category
+              {category && (category.slug === "combo" || category.slug === "special")
+                ? "Change plate image"
+                : "Edit category"}
             </button>
             <button
               type="button"
@@ -560,16 +740,19 @@ function AdminMenuInner() {
         {message ? <p className="mb-3 text-sm text-brand-gold">{message}</p> : null}
 
         <div className="menu-toolbar mb-5">
-          <div className="min-w-0 flex-1">
-            <DietToggle value={diet} onChange={changeDiet} />
-          </div>
+          <DietToggle
+            value={diet}
+            onChange={changeDiet}
+            plateMark={plateMark}
+            onPlateMarkChange={changePlateMark}
+          />
           <form onSubmit={(event: FormEvent) => event.preventDefault()} className="menu-search">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-brand-cream/50" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search"
-              className="w-full rounded-full border border-white/10 bg-white/5 py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand-yellow"
+              className="w-full rounded-full border border-white/10 bg-white/5 py-2 pl-8 pr-3 text-sm outline-none focus:border-brand-yellow"
             />
           </form>
         </div>
@@ -577,7 +760,15 @@ function AdminMenuInner() {
         <section className="card-surface overflow-hidden px-3 sm:px-4">
           {dishes.length === 0 && drafts.length === 0 ? (
             <p className="py-12 text-center text-sm text-brand-cream/55">
-              {diet === "veg" ? "No veg dishes here." : diet === "nonveg" ? "No non-veg dishes here." : "Nothing in this plate yet."}
+              {diet === "veg"
+                ? "No veg dishes here."
+                : diet === "nonveg"
+                  ? "No non-veg dishes here."
+                  : isPlateFilter(diet)
+                    ? plateMark
+                      ? "No veg dishes here yet. Tap + Add item."
+                      : "No non-veg dishes here yet. Tap + Add item."
+                    : "Nothing in this plate yet."}
             </p>
           ) : (
             <>
@@ -601,25 +792,28 @@ function AdminMenuInner() {
                 <>
                   <input
                     required
-                    value={form.halfPrice || form.price}
+                    value={form.fullPrice || form.price}
                     onChange={(event) =>
                       setForm({
                         ...form,
-                        halfPrice: event.target.value,
+                        fullPrice: event.target.value,
                         price: event.target.value,
                       })
                     }
-                    placeholder="Half price"
+                    placeholder="Price / Full"
                     className="field-input"
                     inputMode="decimal"
                   />
                   <input
-                    value={form.fullPrice}
-                    onChange={(event) => setForm({ ...form, fullPrice: event.target.value })}
-                    placeholder="Full price"
+                    value={form.halfPrice}
+                    onChange={(event) => setForm({ ...form, halfPrice: event.target.value })}
+                    placeholder="Half price (optional)"
                     className="field-input sm:col-span-2"
                     inputMode="decimal"
                   />
+                  <p className="text-xs text-brand-cream/50 sm:col-span-2">
+                    Half chhodo to customer ko sirf ek price dikhega — Half/Full nahi.
+                  </p>
                 </>
               ) : (
                 <input
@@ -672,10 +866,10 @@ function AdminMenuInner() {
                 placeholder="Short description"
                 className="min-h-24 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 sm:col-span-2"
               />
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.isVeg} onChange={(event) => setForm({ ...form, isVeg: event.target.checked })} />
-                Vegetarian
-              </label>
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-sm text-brand-cream/70">Veg / Non-veg</p>
+                <VegMarkSwitch checked={form.isVeg} onChange={(isVeg) => setForm({ ...form, isVeg })} />
+              </div>
               <div className="stack-actions sm:col-span-2">
                 <button disabled={saving || !category} className="btn-glow w-full px-5 py-2.5 sm:w-auto">
                   {saving ? "Saving..." : "Save draft"}
@@ -687,81 +881,7 @@ function AdminMenuInner() {
             </form>
           </KitchenPopup>
         ) : null}
-        {showEditCategory && category ? (
-          <KitchenPopup
-            title="Edit category"
-            onClose={() => {
-              setShowEditCategory(false);
-              setCategoryForm({ name: "", iconUrl: "" });
-            }}
-          >
-            <form onSubmit={saveCategory} className="grid gap-4">
-              <label className="block text-sm text-brand-cream/70">
-                Category name
-                <input
-                  required
-                  autoFocus
-                  value={categoryForm.name}
-                  onChange={(event) => setCategoryForm({ ...categoryForm, name: event.target.value })}
-                  placeholder="Category name"
-                  className="field-input mt-2"
-                />
-              </label>
-              <div>
-                <p className="text-sm text-brand-cream/70">Category image</p>
-                <div className="relative mt-2 aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-                  {categoryForm.iconUrl ? (
-                    <Image
-                      src={categoryForm.iconUrl}
-                      alt={categoryForm.name || "Category"}
-                      fill
-                      unoptimized
-                      className="object-cover"
-                      sizes="(max-width: 640px) 100vw, 32rem"
-                    />
-                  ) : (
-                    <div className="grid h-full place-items-center px-4 text-center text-sm text-brand-cream/45">
-                      No photo yet
-                    </div>
-                  )}
-                </div>
-                <label className="mt-3 inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border border-brand-gold/40 px-4 text-sm text-brand-gold sm:w-auto">
-                  Change photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    onChange={async (event) => {
-                      const file = event.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        const url = await uploadKitchenPhoto(file);
-                        setCategoryForm((current) => ({ ...current, iconUrl: url }));
-                      } catch (error) {
-                        saveMessage(error, "Upload failed");
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-              <div className="stack-actions">
-                <button disabled={saving} className="btn-glow w-full px-5 py-2.5 sm:w-auto">
-                  {saving ? "Saving..." : "Save category"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowEditCategory(false);
-                    setCategoryForm({ name: "", iconUrl: "" });
-                  }}
-                  className="min-h-11 text-sm text-brand-cream/60"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </KitchenPopup>
-        ) : null}
+        {categoryEditPopup}
         {optionsPopup}
       </div>
     );
@@ -778,29 +898,105 @@ function AdminMenuInner() {
       {message ? <p className="mt-3 text-sm text-brand-gold">{message}</p> : null}
 
       <div className="menu-toolbar mt-3">
-        <div className="min-w-0 flex-1">
-          <DietToggle value={diet} onChange={changeDiet} />
+        <DietToggle
+          value={diet}
+          onChange={changeDiet}
+          plateMark={plateMark}
+          onPlateMarkChange={changePlateMark}
+        />
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
+          <button
+            type="button"
+            onClick={() => setShowNewCategory(true)}
+            className="btn-glow w-full shrink-0 px-3 py-2 text-sm sm:w-auto"
+          >
+            Add category
+          </button>
+          <form onSubmit={(event) => event.preventDefault()} className="menu-search">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-brand-cream/50 sm:left-3 sm:h-4 sm:w-4" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search"
+              className="w-full rounded-full border border-white/10 bg-white/5 py-2 pl-8 pr-3 text-sm outline-none focus:border-brand-yellow sm:pl-10"
+            />
+          </form>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowNewCategory(true)}
-          className="btn-glow w-full shrink-0 px-3 py-2 text-sm sm:w-auto"
-        >
-          Add category
-        </button>
-        <form onSubmit={(event) => event.preventDefault()} className="menu-search">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-brand-cream/50 sm:left-3 sm:h-4 sm:w-4" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search"
-            className="w-full rounded-full border border-white/10 bg-white/5 py-1.5 pl-8 pr-3 text-sm outline-none focus:border-brand-yellow sm:py-2 sm:pl-10"
-          />
-        </form>
       </div>
 
-      <CategoryPlateGrid plates={plates} hrefFor={(slug) => `/admin/menu?plate=${slug}&diet=${diet}`}>
-        {emptyCategories.map((row) => (
+      {parentPlates.length > 0 ? (
+        <section className="mt-6">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-brand-gold">Parent plates</p>
+              <h2 className="font-display text-xl font-bold sm:text-2xl">Combo & Special images</h2>
+            </div>
+            <p className="text-xs text-brand-cream/55">Change the card photo users see on Menu</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {parentPlates.map((row) => {
+              const image =
+                row.iconUrl ||
+                CATEGORY_META.find((meta) => meta.slug === row.slug)?.image ||
+                "";
+              const dishCount = items.filter(
+                (item) => item.categoryId === row.id && item.isAvailable
+              ).length;
+              return (
+                <div
+                  key={row.id}
+                  className="overflow-hidden rounded-[20px] border border-[#2C2C2C] bg-[#181818]"
+                >
+                  <div className="relative h-40 w-full overflow-hidden bg-[#2C2C2C]/40 sm:h-48">
+                    {image ? (
+                      <Image
+                        src={image}
+                        alt={row.name}
+                        fill
+                        unoptimized
+                        className="object-cover"
+                        sizes="(max-width: 640px) 100vw, 50vw"
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center text-sm text-brand-cream/45">
+                        No photo yet
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-3 p-4">
+                    <div>
+                      <h3 className="font-display text-lg font-semibold">{row.name}</h3>
+                      <p className="text-sm text-brand-cream/60">
+                        {dishCount} {dishCount === 1 ? "dish" : "dishes"} · parent plate photo
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditCategory(row)}
+                        className="min-h-11 rounded-full border border-brand-gold/40 px-4 text-sm text-brand-gold"
+                      >
+                        Change image
+                      </button>
+                      <Link
+                        href={`/admin/menu?plate=${row.slug}&diet=${row.slug}`}
+                        className="btn-glow inline-flex min-h-11 items-center px-4 text-sm"
+                      >
+                        Open plate
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      <CategoryPlateGrid plates={gridPlates} hrefFor={(slug) => `/admin/menu?plate=${slug}&diet=${diet}`}>
+        {emptyCategories
+          .filter((row) => row.slug !== "combo" && row.slug !== "special")
+          .map((row) => (
           <Link key={row.id} href={`/admin/menu?plate=${row.slug}&diet=${diet}&add=1`} className="card-surface group overflow-hidden">
             <div className="relative aspect-[4/3] overflow-hidden bg-white/5">
               {row.iconUrl ? (
@@ -817,6 +1013,7 @@ function AdminMenuInner() {
           </Link>
         ))}
       </CategoryPlateGrid>
+      {categoryEditPopup}
       {showNewCategory ? (
         <KitchenPopup
           title="New category"
@@ -880,13 +1077,21 @@ function AdminMenuInner() {
           </form>
         </KitchenPopup>
       ) : null}
-      {plates.length === 0 && (
+      {gridPlates.length === 0 && parentPlates.length === 0 && (
         <p className="mt-7 text-brand-cream/60">
           {diet === "veg"
             ? "No veg dishes in this search."
             : diet === "nonveg"
               ? "No non-veg dishes in this search."
-              : "No dishes match that search yet."}
+              : diet === "combo"
+                ? plateMark
+                  ? "No veg combo dishes yet. Open Combo and add items."
+                  : "No non-veg combo dishes yet. Open Combo and add items."
+                : diet === "special"
+                  ? plateMark
+                    ? "No veg specials yet. Open Special and add items."
+                    : "No non-veg specials yet. Open Special and add items."
+                  : "No dishes match that search yet."}
         </p>
       )}
       {optionsPopup}

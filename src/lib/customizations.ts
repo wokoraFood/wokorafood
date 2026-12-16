@@ -34,6 +34,8 @@ export const PORTION_CATEGORIES = new Set([
   "wraps",
   "chicken-lollipop",
   "tandoori-specials",
+  "combo",
+  "special",
 ]);
 
 const spice: OptionGroup = {
@@ -193,6 +195,32 @@ const GROUPS: Record<string, OptionGroup[]> = {
     },
     spice,
   ],
+  combo: [
+    portionGroup(80),
+    {
+      id: "extras",
+      label: "Add extras",
+      type: "multiple",
+      options: [
+        { id: "drink", label: "Add Drink", priceDelta: 40 },
+        { id: "sauce", label: "Extra Sauce", priceDelta: 15 },
+      ],
+    },
+    spice,
+  ],
+  special: [
+    portionGroup(100),
+    {
+      id: "extras",
+      label: "Add extras",
+      type: "multiple",
+      options: [
+        { id: "dip", label: "Extra Dip", priceDelta: 15 },
+        { id: "sides", label: "Add Side", priceDelta: 40 },
+      ],
+    },
+    spice,
+  ],
   coffee: [
     sizeGroup(30, "Large"),
     {
@@ -230,6 +258,23 @@ export function resolvePortionPrices(portions?: PortionPrices | null) {
   return { half, full };
 }
 
+/** True only when kitchen set both Half and Full (Full > Half). Single price = no portion UI. */
+export function itemHasHalfFull(portions?: PortionPrices | null): boolean {
+  const half =
+    portions?.halfPrice != null && Number(portions.halfPrice) > 0 ? Number(portions.halfPrice) : null;
+  const full =
+    portions?.fullPrice != null && Number(portions.fullPrice) > 0 ? Number(portions.fullPrice) : null;
+  return half != null && full != null && full > half;
+}
+
+function stripHalfFullGroups(groups: OptionGroup[]): OptionGroup[] {
+  return groups.filter((group) => {
+    const hasHalfFull = group.options.some((option) => option.id === "half" || option.id === "full");
+    if (!hasHalfFull) return true;
+    return false;
+  });
+}
+
 function applyPortionPrices(groups: OptionGroup[], category: string, portions?: PortionPrices | null): OptionGroup[] {
   const { half, full } = resolvePortionPrices(portions);
   // Never force Half/Full onto burgers/coffee/etc just because a fullPrice field exists.
@@ -240,6 +285,9 @@ function applyPortionPrices(groups: OptionGroup[], category: string, portions?: 
   const wantsPortion = PORTION_CATEGORIES.has(category) || hasHalfFullOptions;
 
   if (!wantsPortion) return groups;
+
+  // One price only → never show Half / Full on the customer menu.
+  if (!itemHasHalfFull(portions)) return stripHalfFullGroups(groups);
 
   const existingSize = groups.find((group) => group.id === "size");
   const fallbackDelta =
@@ -305,6 +353,9 @@ function syncStoredPortionPrices(
 ): OptionGroup[] {
   const normalized = normalizeStoredGroups(groups, category);
   if (!PORTION_CATEGORIES.has(category)) return normalized;
+
+  // Single-price items: strip any saved Half/Full so customers never see it.
+  if (!itemHasHalfFull(portions)) return stripHalfFullGroups(normalized);
 
   const existingSize = normalized.find((group) => group.id === "size");
   if (!existingSize || existingSize.hidden) return normalized;
@@ -441,6 +492,8 @@ export function portionPriceLabels(
   groups: OptionGroup[],
   portions?: PortionPrices | null
 ): { half: number; full: number } | null {
+  // Single price from kitchen → never surface Half / Full on the menu.
+  if (!itemHasHalfFull(portions)) return null;
   const size = groups.find((group) => group.id === "size");
   const halfOpt = size?.options.find((option) => option.id === "half");
   const fullOpt = size?.options.find((option) => option.id === "full");

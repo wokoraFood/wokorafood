@@ -16,50 +16,57 @@ export function CategoryPlateGrid({
   children?: ReactNode;
 }) {
   return (
-    <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-      {plates.map(({ category, featured, count, fromPrice, image }) => (
+    <div className="menu-dish-grid mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-5">
+      {plates.map(({ category, featured, count, fromPrice, image }, index) => (
         <Link
           key={category.slug}
           id={category.slug}
           href={hrefFor(category.slug)}
-          className="card-surface group overflow-hidden"
+          style={{ animationDelay: `${Math.min(index, 12) * 80}ms` }}
+          className="menu-dish-card group flex overflow-hidden rounded-[20px] border border-[#2C2C2C] bg-[#181818] sm:flex-col"
         >
-          <div className="relative aspect-[4/3] overflow-hidden bg-white/5">
+          <div className="relative h-[112px] w-[112px] shrink-0 overflow-hidden bg-[#2C2C2C]/40 sm:h-[200px] sm:w-full lg:h-[190px]">
             {image ? (
               <Image
                 src={image}
                 alt={category.name}
                 fill
                 unoptimized
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                className="object-cover transition duration-500 group-hover:scale-110"
+                sizes="(max-width: 640px) 112px, (max-width: 1024px) 50vw, 33vw"
+                className="menu-dish-image object-cover"
               />
             ) : (
-              <div className="grid h-full place-items-center text-sm text-brand-cream/45">No photo</div>
+              <div className="grid h-full place-items-center px-2 text-center text-xs text-[#A8A59E]">
+                No photo
+              </div>
             )}
-            <span
-              className={`absolute left-3 top-3 h-3 w-3 ring-2 ring-white ${
-                featured.isVeg ? "rounded-full bg-green-500" : "bg-red-500"
-              }`}
-              title={featured.isVeg ? "Vegetarian" : "Non-vegetarian"}
-            />
-            {!featured.isVeg && (
-              <span className="absolute right-3 top-3 rounded-full bg-brand-yellow px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                Chicken
-              </span>
-            )}
+            {count > 0 ? (
+              <span
+                className={`absolute left-2 top-2 h-3 w-3 ring-2 ring-white sm:left-3 sm:top-3 ${
+                  featured.isVeg ? "rounded-full bg-green-500" : "bg-red-500"
+                }`}
+                title={featured.isVeg ? "Vegetarian" : "Non-vegetarian"}
+              />
+            ) : null}
           </div>
-          <div className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="min-w-0 break-words font-display text-lg font-semibold leading-tight line-clamp-2">
-                {category.name}
-              </h2>
-              <p className="shrink-0 font-display text-brand-gold">from {formatINR(fromPrice)}</p>
-            </div>
-            <p className="line-clamp-2 text-sm text-brand-cream/65">
-              {count} {count === 1 ? "dish" : "dishes"}. {featured.description}
+
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-3 pr-4 sm:gap-2 sm:p-4">
+            <h2 className="min-w-0 font-wall text-[1.35rem] font-normal uppercase leading-[1.05] tracking-[0.04em] text-[#F5F3EE] line-clamp-2 sm:text-[1.7rem]">
+              {category.name}
+            </h2>
+            {count > 0 && fromPrice > 0 ? (
+              <p className="font-display text-sm font-semibold text-[#FFC50A]">
+                from {formatINR(fromPrice)}
+              </p>
+            ) : null}
+            <p className="menu-dish-copy line-clamp-3 font-menu text-[13px] font-semibold leading-snug tracking-[0.01em] text-[#EDEAE3] sm:line-clamp-2 sm:text-[15px] sm:leading-relaxed">
+              {count === 0
+                ? featured.description
+                : `${count} ${count === 1 ? "dish" : "dishes"}. ${featured.description}`}
             </p>
-            <span className="btn-glow inline-flex w-full justify-center px-4 py-2 text-sm">Open {category.name}</span>
+            <span className="mt-1 hidden w-full items-center justify-center rounded-full bg-[#FFC50A] px-4 py-2.5 font-display text-sm font-semibold text-[#140C02] sm:inline-flex">
+              Open {category.name}
+            </span>
           </div>
         </Link>
       ))}

@@ -1,8 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import type { DietPreference } from "@/components/menu/DietToggle";
-
 const VEG_HERO =
   "https://images.pexels.com/photos/3616956/pexels-photo-3616956.jpeg?auto=compress&cs=tinysrgb&w=1400";
 const NONVEG_HERO =
@@ -13,7 +11,7 @@ export function DietGate({
   onPick,
 }: {
   name: string;
-  onPick: (value: Exclude<DietPreference, "all"> | "all") => void;
+  onPick: (value: "veg" | "nonveg" | "all") => void;
 }) {
   return (
     <section className="page-bottom mx-auto flex min-h-[calc(100svh-4rem-env(safe-area-inset-top,0px))] max-w-6xl flex-col justify-center page-pad py-8">

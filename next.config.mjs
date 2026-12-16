@@ -12,7 +12,16 @@ const nextConfig = {
     ],
   },
   async redirects() {
-    return [{ source: "/home", destination: "/", permanent: false }];
+    return [
+      { source: "/home", destination: "/", permanent: true },
+      // Apex host is canonical — www is also forced in middleware.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.wokorafoods.com" }],
+        destination: "https://wokorafoods.com/:path*",
+        permanent: true,
+      },
+    ];
   },
   async headers() {
     return [

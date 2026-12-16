@@ -1,6 +1,6 @@
 import { CATEGORY_META } from "@/lib/constants";
 import { uniqueByName } from "@/lib/uniqueByName";
-import type { DietPreference } from "@/components/menu/DietToggle";
+import { isPlateFilter, type DietPreference } from "@/components/menu/DietToggle";
 
 export type MenuViewItem = {
   id: string;
@@ -30,13 +30,28 @@ export type MenuPlate = {
 };
 
 export function parseDiet(value: string | null): DietPreference {
-  if (value === "veg" || value === "nonveg" || value === "all") return value;
+  if (value === "veg" || value === "nonveg" || value === "all" || value === "combo" || value === "special") {
+    return value;
+  }
   return "all";
 }
 
-export function filterMenuItems<T extends MenuViewItem>(items: T[], diet: DietPreference, query: string): T[] {
+/** true = Veg mark, false = Non-veg mark (used under Combo / Special). */
+export function parsePlateMark(value: string | null): boolean {
+  if (value === "nonveg" || value === "0" || value === "false") return false;
+  return true;
+}
+
+export function filterMenuItems<T extends MenuViewItem>(
+  items: T[],
+  diet: DietPreference,
+  query: string,
+  plateMark = true
+): T[] {
   const rows = items.filter((item) => {
-    const matchesDiet = diet === "all" || (diet === "veg" ? item.isVeg : !item.isVeg);
+    const matchesDiet = isPlateFilter(diet)
+      ? item.category.slug === diet && (plateMark ? item.isVeg : !item.isVeg)
+      : diet === "all" || (diet === "veg" ? item.isVeg : !item.isVeg);
     const matchesQuery =
       !query ||
       item.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -59,7 +74,10 @@ export function buildCategoryPlates(categories: MenuViewCategory[], filtered: Me
         category,
         featured,
         count: dishes.length,
-        fromPrice: Math.min(...dishes.map((item) => item.price)),
+        fromPrice: (() => {
+          const priced = dishes.map((item) => item.price).filter((price) => price > 0);
+          return priced.length ? Math.min(...priced) : 0;
+        })(),
         // Kitchen category photo wins, then dish photo, then built-in fallback art.
         image: kitchenImage || featured.imageUrl || meta?.image || "",
       },

@@ -69,10 +69,10 @@ export function Footer() {
   const { isAdmin } = useCartAccess();
 
   useEffect(() => {
-    fetch("/api/menu", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+    import("@/lib/client/menuCache")
+      .then(({ fetchCachedMenu }) => fetchCachedMenu())
       .then((data) => {
-        const rows = (data?.categories || []) as { slug: string; name: string; iconUrl?: string | null }[];
+        const rows = data.categories || [];
         if (!rows.length) return;
         setPlates(
           rows.map((row) => {

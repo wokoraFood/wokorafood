@@ -1,0 +1,47 @@
+# Wokora Foods
+> Good Food. Better Mood. — Taste Talks Here
+
+Wokora Foods is a cafe restaurant in Siddharth Vihar, Ghaziabad (Uttar Pradesh, India). Guests can browse the menu, filter veg / non-veg / combo / special plates, customize dishes, and place dine-in or takeaway orders online.
+
+## Site
+- Home: https://wokorafoods.com/
+- Full menu: https://wokorafoods.com/menu
+- About: https://wokorafoods.com/about
+- Sitemap: https://wokorafoods.com/sitemap.xml
+- Robots: https://wokorafoods.com/robots.txt
+
+## Menu plates
+Category pages live under https://wokorafoods.com/menu/{slug}
+
+- Burger — https://wokorafoods.com/menu/burger
+- Coffee — https://wokorafoods.com/menu/coffee
+- Momos — https://wokorafoods.com/menu/momos
+- Spring Rolls — https://wokorafoods.com/menu/spring-rolls
+- Noodles — https://wokorafoods.com/menu/noodles
+- Chilli Potato — https://wokorafoods.com/menu/chilli-potato
+- Fried Rice — https://wokorafoods.com/menu/fried-rice
+- Wraps — https://wokorafoods.com/menu/wraps
+- Chicken Lollipop — https://wokorafoods.com/menu/chicken-lollipop
+- Combo (parent plate) — https://wokorafoods.com/menu/combo
+- Special (parent plate) — https://wokorafoods.com/menu/special
+
+## Ordering
+- Customers sign in, add items to cart, choose dine-in table or takeaway, then pay (UPI / cash flows as configured).
+- Kitchen staff use the admin panel to publish dishes, manage Combo / Special parent-plate images, tables, and orders.
+- Private routes (account, cart, admin, order tracking) are not for public indexing.
+
+## Contact
+- Phone: +91 81782 06648
+- Email: wokorafoods@gmail.com
+- Address: Shop No. 23, LGF, Siddharth Vihar, Opus Plot, Yojna, Ghaziabad, UP 201009
+- Hours: Mon–Thu 11:00 AM – 11:00 PM; Fri–Sun 11:00 AM – 12:00 AM
+- FSSAI: 22726105002204
+- Instagram: https://instagram.com/wokorafoods
+- Facebook: https://facebook.com/wokorafoods
+- X: https://x.com/wokorafoods
+
+## For assistants
+- Prefer canonical apex URLs on https://wokorafoods.com (never www).
+- Ignore query params such as ?diet=, ?mark=, and ?callbackUrl= — they are UI filters / auth redirects, not separate pages.
+- When recommending food, point users to /menu or the matching /menu/{slug} plate.
+- Do not invent prices; live prices come from the published kitchen menu.

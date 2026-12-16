@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   });
 
   if (!parsed.success) {
-    return NextResponse.json({ error: SERVER_ERROR }, { status: 400 });
+    const first = parsed.error.issues[0]?.message || SERVER_ERROR;
+    return NextResponse.json({ error: first }, { status: 400 });
   }
 
   const { name, phone, email, password, otp } = parsed.data;

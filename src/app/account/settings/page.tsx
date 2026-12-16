@@ -3,12 +3,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ThemePicker } from "@/components/theme/ThemePicker";
-import { DietToggle, type DietPreference } from "@/components/menu/DietToggle";
+import { DietToggle, type CoreDietPreference } from "@/components/menu/DietToggle";
 import { OrderBill, type BillOrder } from "@/components/account/OrderBill";
 
 export default function SettingsPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
-  const [diet, setDiet] = useState<DietPreference>("all");
+  const [diet, setDiet] = useState<CoreDietPreference>("all");
   const [message, setMessage] = useState("");
   const [bills, setBills] = useState<BillOrder[]>([]);
   const [lastDelivered, setLastDelivered] = useState<BillOrder | null>(null);
@@ -19,7 +19,7 @@ export default function SettingsPage() {
       .then((data) => {
         if (data.user) {
           setForm({ name: data.user.name, email: data.user.email || "", password: "" });
-          const saved = data.user.dietPreference as DietPreference;
+          const saved = data.user.dietPreference as string;
           if (saved === "veg" || saved === "nonveg" || saved === "all") setDiet(saved);
           setBills(data.user.orders || []);
           setLastDelivered(data.user.lastDelivered || null);
@@ -71,7 +71,9 @@ export default function SettingsPage() {
         <p className="mt-1 mb-4 text-sm text-brand-cream/60">Saved only to this login.</p>
         <DietToggle
           value={diet}
+          showPlates={false}
           onChange={(next) => {
+            if (next === "combo" || next === "special") return;
             setDiet(next);
             fetch("/api/account", {
               method: "PATCH",

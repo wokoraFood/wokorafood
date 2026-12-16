@@ -1,61 +1,125 @@
 "use client";
 
-import { Leaf } from "lucide-react";
+import { Leaf, Sparkles, UtensilsCrossed } from "lucide-react";
+import { VegMarkSwitch } from "@/components/menu/VegMarkSwitch";
 
-export type DietPreference = "all" | "veg" | "nonveg";
+export type CoreDietPreference = "all" | "veg" | "nonveg";
+export type PlateFilter = "combo" | "special";
+export type DietPreference = CoreDietPreference | PlateFilter;
 
-const OPTIONS: { id: DietPreference; label: string; promo: string }[] = [
-  { id: "veg", label: "Veg", promo: "Garden wok. Steam, chilli, green-dot only." },
-  { id: "nonveg", label: "Non-veg", promo: "Char night. Lollipop, chilli, kitchen heat." },
-  { id: "all", label: "Both", promo: "Veg and non-veg, full menu." },
-];
+export function isPlateFilter(value: DietPreference): value is PlateFilter {
+  return value === "combo" || value === "special";
+}
 
 export function DietToggle({
   value,
   onChange,
+  plateMark = true,
+  onPlateMarkChange,
+  showPlates = true,
 }: {
   value: DietPreference;
   onChange: (value: DietPreference) => void;
+  plateMark?: boolean;
+  onPlateMarkChange?: (next: boolean) => void;
+  showPlates?: boolean;
 }) {
+  const plateOn = isPlateFilter(value);
+  const showMark = showPlates && plateOn && onPlateMarkChange;
+
+  const pickPlate = (next: PlateFilter) => {
+    onChange(value === next ? "all" : next);
+  };
+
   return (
-    <div className="flex w-full min-w-0 items-stretch gap-1 sm:gap-1.5">
-      {OPTIONS.map((option) => {
-        const active = value === option.id;
-        return (
+    <div className="flex w-full min-w-0 flex-col gap-3">
+      {showPlates ? (
+        <div
+          role="group"
+          aria-label="Combo or Special"
+          className="grid grid-cols-2 gap-1.5 overflow-hidden rounded-2xl border border-brand-yellow/50 bg-brand-yellow/10 p-1.5"
+        >
           <button
-            key={option.id}
             type="button"
-            onClick={() => onChange(option.id)}
-            className={`min-w-0 flex-1 rounded-xl border px-1.5 py-1.5 text-left transition sm:flex-none sm:px-2.5 md:max-w-[13.5rem] md:px-3 ${
-              active
-                ? option.id === "veg"
-                  ? "border-green-400 bg-green-500/15 shadow-[0_0_16px_rgba(74,222,128,0.22)]"
-                  : option.id === "nonveg"
-                    ? "border-brand-yellow bg-brand-yellow/15 shadow-neon"
-                    : "border-brand-gold bg-brand-gold/10"
-                : "border-white/10 bg-white/5"
+            aria-pressed={value === "combo"}
+            onClick={() => pickPlate("combo")}
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 font-display text-sm font-bold !transform-none ${
+              value === "combo"
+                ? "bg-brand-yellow text-brand-black"
+                : "bg-brand-black/50 text-brand-yellow hover:bg-brand-yellow/15"
             }`}
           >
-            <span className="flex items-center justify-center gap-1 font-display text-xs font-semibold sm:justify-start sm:gap-1.5 sm:text-sm">
-              {option.id === "veg" ? (
-                <span className="grid h-3.5 w-3.5 place-items-center rounded-sm border border-green-500">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                </span>
-              ) : option.id === "nonveg" ? (
-                <span className="grid h-3.5 w-3.5 place-items-center rounded-sm border border-red-500">
-                  <span className="h-1.5 w-1.5 bg-red-500" />
-                </span>
-              ) : (
-                <Leaf className="h-3.5 w-3.5 text-brand-gold" />
-              )}
-              {option.label}
-            </span>
-            <span className="mt-0.5 hidden text-[10px] leading-snug text-brand-cream/55 lg:block lg:text-[11px]">
-              {option.promo}
-            </span>
+            <UtensilsCrossed className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+            Combo
           </button>
-        );
-      })}
+          <button
+            type="button"
+            aria-pressed={value === "special"}
+            onClick={() => pickPlate("special")}
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 font-display text-sm font-bold !transform-none ${
+              value === "special"
+                ? "bg-brand-yellow text-brand-black"
+                : "bg-brand-black/50 text-brand-yellow hover:bg-brand-yellow/15"
+            }`}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+            Special
+          </button>
+        </div>
+      ) : null}
+
+      {/* Combo/Special: only veg mark — hide diet row so yellow glow can't wash Non-veg */}
+      {showMark ? (
+        <VegMarkSwitch checked={plateMark} onChange={onPlateMarkChange} className="w-full" />
+      ) : (
+        <div
+          role="group"
+          aria-label="Diet preference"
+          className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl border border-white/25 bg-white/10 p-1.5"
+        >
+          <button
+            type="button"
+            aria-pressed={value === "veg"}
+            onClick={() => onChange("veg")}
+            className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 font-display text-xs font-bold !transform-none sm:text-sm ${
+              value === "veg"
+                ? "bg-green-500 text-brand-black"
+                : "text-white hover:bg-white/10"
+            }`}
+          >
+            <span className="grid h-3.5 w-3.5 place-items-center rounded-[3px] border-2 border-current">
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            </span>
+            Veg
+          </button>
+          <button
+            type="button"
+            aria-pressed={value === "nonveg"}
+            onClick={() => onChange("nonveg")}
+            className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 font-display text-xs font-bold !transform-none sm:text-sm ${
+              value === "nonveg"
+                ? "bg-brand-yellow text-brand-black"
+                : "text-white hover:bg-white/10"
+            }`}
+          >
+            <span className="grid h-3.5 w-3.5 place-items-center rounded-[3px] border-2 border-current">
+              <span className="h-1.5 w-1.5 bg-current" />
+            </span>
+            Non-veg
+          </button>
+          <button
+            type="button"
+            aria-pressed={value === "all"}
+            onClick={() => onChange("all")}
+            className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 font-display text-xs font-bold !transform-none sm:text-sm ${
+              value === "all" ? "bg-white text-brand-black" : "text-white hover:bg-white/10"
+            }`}
+          >
+            <Leaf className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+            Both
+          </button>
+        </div>
+      )}
     </div>
   );
 }

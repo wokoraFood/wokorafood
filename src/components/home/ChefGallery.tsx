@@ -24,6 +24,8 @@ export function ChefGallery() {
               src={category.image}
               alt={category.name}
               fill
+              loading="lazy"
+              sizes="(max-width: 768px) 50vw, 33vw"
               unoptimized
               className="object-cover transition duration-500 group-hover:scale-110"
             />

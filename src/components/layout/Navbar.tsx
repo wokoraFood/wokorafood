@@ -50,8 +50,8 @@ export function Navbar() {
 
   return (
     <>
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-ink/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 xs:px-4 sm:h-16 sm:px-6">
+    <header className="sticky top-0 z-50 border-b border-[#2C2C2C] bg-[#0E0E0E]/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 xs:px-4 sm:px-6">
         <Logo />
         <nav className="hidden items-center gap-4 md:flex lg:gap-6 xl:gap-8">
           {LINKS.map((link) => (
@@ -59,22 +59,12 @@ export function Navbar() {
               key={link.href}
               href={link.href}
               className={`text-sm font-medium tracking-wide transition ${
-                pathname === link.href ? "text-brand-yellow" : "text-brand-cream/75 hover:text-brand-yellow"
+                pathname === link.href ? "text-[#FFC50A]" : "text-[#F5F3EE]/75 hover:text-[#FFC50A]"
               }`}
             >
               {link.label}
             </Link>
           ))}
-          {session?.user.role === "customer" && (
-            <>
-              <Link href="/account" className={`hidden text-sm transition lg:inline ${pathname === "/account" ? "text-brand-yellow" : "text-brand-cream/75 hover:text-brand-yellow"}`}>
-                Order
-              </Link>
-              <Link href="/account/support" className="hidden text-sm text-brand-cream/75 transition hover:text-brand-yellow lg:inline">
-                Support
-              </Link>
-            </>
-          )}
         </nav>
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
           <button
@@ -82,8 +72,8 @@ export function Navbar() {
             onClick={toggleFestive}
             className={`hidden rounded-full p-2 transition md:grid ${
               festive
-                ? "bg-brand-yellow/10 text-brand-yellow shadow-[0_0_14px_rgba(255,200,0,0.45)]"
-                : "text-brand-cream/70 hover:text-brand-yellow"
+                ? "bg-[#FFC50A]/10 text-[#FFC50A] shadow-[0_0_14px_rgba(255,197,10,0.45)]"
+                : "text-[#A8A59E] hover:text-[#FFC50A]"
             }`}
             aria-label="Toggle festive theme"
             aria-pressed={festive}
@@ -92,30 +82,58 @@ export function Navbar() {
           </button>
           <NotificationBell />
           {session?.user.role !== "admin" && (
-          <Link href="/cart" className="relative rounded-full p-2 text-brand-cream transition hover:text-brand-yellow">
+          <Link href="/cart" className="relative rounded-full p-2 text-[#F5F3EE] transition hover:text-[#FFC50A]">
             <ShoppingBag className="h-5 w-5" />
             {count > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-yellow px-1 text-[10px] font-bold text-black">
+              <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#FFC50A] px-1 text-[10px] font-bold text-[#140C02]">
                 {count}
               </span>
             )}
           </Link>
           )}
           {session ? (
-            <div className="hidden items-center gap-2 md:flex">
-              <Link
-                href={session.user.role === "admin" ? "/admin" : "/account"}
-                className="flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm text-brand-cream transition hover:border-brand-yellow/50"
-              >
-                <UserRound className="h-4 w-4" />
-                <span className="hidden lg:inline">{session.user.name?.split(" ")[0]}</span>
-              </Link>
-              <LogoutButton className="rounded-full border border-brand-yellow/40 px-3 py-1.5 text-sm text-brand-yellow hover:bg-brand-yellow/10" />
+            <div className="relative hidden md:block">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-[#2C2C2C] bg-[#181818] px-3 py-1.5 text-sm text-[#F5F3EE] transition hover:border-[#FFC50A]/50 [&::-webkit-details-marker]:hidden">
+                  <UserRound className="h-4 w-4" />
+                  <span className="hidden lg:inline">{session.user.name?.split(" ")[0] || "Account"}</span>
+                </summary>
+                <div className="absolute right-0 top-[calc(100%+0.4rem)] z-50 min-w-[11rem] overflow-hidden rounded-2xl border border-[#2C2C2C] bg-[#181818] py-1 shadow-xl">
+                  {session.user.role === "admin" ? (
+                    <>
+                      <Link href="/admin" className="block px-4 py-2.5 text-sm text-[#F5F3EE] hover:bg-white/5">
+                        Kitchen
+                      </Link>
+                      <Link href="/admin/settings" className="block px-4 py-2.5 text-sm text-[#F5F3EE] hover:bg-white/5">
+                        Settings
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link href="/account" className="block px-4 py-2.5 text-sm text-[#F5F3EE] hover:bg-white/5">
+                        Order
+                      </Link>
+                      <Link href="/account/orders" className="block px-4 py-2.5 text-sm text-[#F5F3EE] hover:bg-white/5">
+                        Bills
+                      </Link>
+                      <Link href="/account/settings" className="block px-4 py-2.5 text-sm text-[#F5F3EE] hover:bg-white/5">
+                        Settings
+                      </Link>
+                      <Link href="/account/support" className="block px-4 py-2.5 text-sm text-[#F5F3EE] hover:bg-white/5">
+                        Support
+                      </Link>
+                    </>
+                  )}
+                  <div className="border-t border-[#2C2C2C] px-2 py-2">
+                    <LogoutButton className="w-full rounded-full border border-[#FFC50A]/40 px-3 py-1.5 text-left text-sm text-[#FFC50A] hover:bg-[#FFC50A]/10" />
+                  </div>
+                </div>
+              </details>
             </div>
           ) : (
             <Link
               href="/login"
-              className="hidden items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm text-brand-cream transition hover:border-brand-yellow/50 hover:text-brand-yellow md:flex"
+              className="hidden items-center gap-2 rounded-full border border-[#2C2C2C] bg-[#181818] px-3 py-1.5 text-sm text-[#F5F3EE] transition hover:border-[#FFC50A]/50 hover:text-[#FFC50A] md:flex"
             >
               <UserRound className="h-4 w-4" />
               Login
@@ -123,7 +141,7 @@ export function Navbar() {
           )}
           <button
             type="button"
-            className="rounded-full p-2 text-brand-cream md:hidden"
+            className="rounded-full p-2 text-[#F5F3EE] md:hidden"
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? "Close menu" : "Open menu"}
           >

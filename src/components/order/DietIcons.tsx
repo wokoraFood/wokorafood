@@ -1,13 +1,13 @@
 "use client";
 
-import type { DietPreference } from "@/components/menu/DietToggle";
+import type { CoreDietPreference } from "@/components/menu/DietToggle";
 
 export function DietIcons({
   value,
   onChange,
 }: {
-  value: DietPreference;
-  onChange: (value: DietPreference) => void;
+  value: CoreDietPreference;
+  onChange: (value: CoreDietPreference) => void;
 }) {
   return (
     <div className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/35 p-1">

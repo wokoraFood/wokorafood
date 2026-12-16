@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { DietPreference } from "@/components/menu/DietToggle";
+import type { CoreDietPreference } from "@/components/menu/DietToggle";
 import { DietGate } from "@/components/order/DietGate";
 import { DietIcons } from "@/components/order/DietIcons";
 import { ExploreMenu } from "@/components/menu/ExploreMenu";
@@ -26,7 +26,7 @@ type Account = {
   phone: string;
   email: string | null;
   loyaltyPoints: number;
-  dietPreference: DietPreference;
+  dietPreference: CoreDietPreference;
   orders: Order[];
   lastDelivered: Order | null;
 };
@@ -46,7 +46,7 @@ export default function OrderHomePage() {
   const [user, setUser] = useState<Account | null>(null);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [diet, setDiet] = useState<DietPreference>("all");
+  const [diet, setDiet] = useState<CoreDietPreference>("all");
   const [gateOpen, setGateOpen] = useState(true);
   const [active, setActive] = useState("all");
   const [query, setQuery] = useState("");
@@ -63,18 +63,18 @@ export default function OrderHomePage() {
       .then((data) => {
         if (!data?.user) return;
         setUser(data.user);
-        const saved = data.user.dietPreference as DietPreference;
+        const saved = data.user.dietPreference as string;
         if (saved === "veg" || saved === "nonveg" || saved === "all") {
           setDiet(saved);
           setGateOpen(saved === "all");
         }
       });
 
-    fetch("/api/menu", { cache: "no-store" })
-      .then((res) => res.json())
+    import("@/lib/client/menuCache")
+      .then(({ fetchCachedMenu }) => fetchCachedMenu())
       .then((data) => {
-        setItems(data.items || []);
-        setCategories(data.categories || []);
+        setItems((data.items || []) as MenuItem[]);
+        setCategories((data.categories || []) as Category[]);
       })
       .catch(() => {
         setItems([]);
@@ -82,7 +82,7 @@ export default function OrderHomePage() {
       });
   }, [router]);
 
-  const saveDiet = (next: DietPreference) => {
+  const saveDiet = (next: CoreDietPreference) => {
     setDiet(next);
     setGateOpen(false);
     fetch("/api/account", {

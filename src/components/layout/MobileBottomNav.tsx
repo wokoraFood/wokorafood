@@ -38,7 +38,7 @@ export function MobileBottomNav() {
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#2C2C2C] bg-[#0E0E0E]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-xl md:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-4">
           {tabs.map((tab) => {
             const active = isActive(pathname, tab.href, (tab as { exact?: boolean }).exact);
@@ -47,13 +47,13 @@ export function MobileBottomNav() {
                 key={tab.href}
                 href={tab.href}
                 className={`relative flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium xs:gap-1 xs:text-[11px] ${
-                  active ? "text-brand-gold" : "text-brand-cream/55"
+                  active ? "text-[#FFC50A]" : "text-[#A8A59E]"
                 }`}
               >
                 <tab.icon className="h-5 w-5" />
                 {tab.label}
                 {tab.href === "/cart" && count > 0 && (
-                  <span className="absolute right-1/4 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-yellow px-1 text-[9px] font-bold text-white">
+                  <span className="absolute right-1/4 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#FFC50A] px-1 text-[9px] font-bold text-[#140C02]">
                     {count}
                   </span>
                 )}
@@ -62,7 +62,7 @@ export function MobileBottomNav() {
           })}
         </div>
       </nav>
-      <div className="h-[4.25rem] md:hidden" aria-hidden />
+      <div className="h-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:hidden" aria-hidden />
     </>
   );
 }
